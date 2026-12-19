@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Noise Mapper Studio",
+    "slug": "spatial-noise-mapper-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "platforms": ["ios", "android"],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "org.noisemapper.studio",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Tag acoustic noise measurements with your GPS coordinates and center the map on your area.",
+        "NSMicrophoneUsageDescription": "Sample ambient sound pressure levels for field noise surveys."
+      }
+    },
+    "android": {
+      "package": "org.noisemapper.studio",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Noise Mapper Studio to tag acoustic readings with GPS coordinates."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "Allow Noise Mapper Studio to measure ambient sound levels in the field."
+        }
+      ]
+    ]
+  }
+}

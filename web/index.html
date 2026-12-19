@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spatial Noise Mapper &amp; Intervention Studio</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">dBA</div>
+      <div>
+        <h1>Spatial Noise Mapper &amp; Intervention Studio</h1>
+        <p class="subtitle">Location-based acoustic interpolation, QGIS export &amp; abatement planning</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="backendStatus" class="status-pill">Checking backend...</span>
+      <button id="btnRunDemo" class="btn btn-primary">Run Synthetic Demo</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar">
+      <section class="card">
+        <h2>Custom Location Data <small class="badge-inline">No files needed</small></h2>
+
+        <div class="mode-tabs">
+          <button type="button" class="mode-btn active" data-mode="mode-builder">Map Builder</button>
+          <button type="button" class="mode-btn" data-mode="mode-paste">Paste CSV</button>
+          <button type="button" class="mode-btn" data-mode="mode-upload">Upload Files</button>
+        </div>
+
+        <!-- Mode 1: Interactive Map Builder (Zero Files) -->
+        <div id="mode-builder" class="mode-panel active">
+          <div class="form-stack">
+            <div class="subcard">
+              <div class="subcard-title">Click-to-Analyze Mode <small>(enabled by default)</small></div>
+              <div class="field-row">
+                <label class="field">
+                  <span>Study Radius</span>
+                  <select id="studyRadius">
+                    <option value="500">500 m</option>
+                    <option value="1000" selected>1 km</option>
+                    <option value="2000">2 km</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Time Period</span>
+                  <select id="studyPeriod">
+                    <option value="Day" selected>Day</option>
+                    <option value="Evening">Evening</option>
+                    <option value="Night">Night</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field">
+                <span>Traffic Density</span>
+                <select id="trafficDensity">
+                  <option value="Low">Low</option>
+                  <option value="Moderate" selected>Moderate</option>
+                  <option value="Heavy">Heavy</option>
+                </select>
+              </label>
+              <div class="btn-row">
+                <button type="button" id="btnToggleAnalyze" class="btn btn-sm btn-toggle active">
+                  Click Map: Analyze Region
+                </button>
+                <button type="button" id="btnTogglePickSensor" class="btn btn-sm btn-toggle">
+                  Manual Sensor Mode
+                </button>
+              </div>
+              <div class="btn-row">
+                <button type="button" id="btnToggleStudyPolygon" class="btn btn-sm btn-toggle">
+                  Draw Study Polygon
+                </button>
+                <button type="button" id="btnFinishStudyPolygon" class="btn btn-sm btn-ghost hidden">
+                  Analyze Polygon (<span id="studyVertexCount">0</span>)
+                </button>
+              </div>
+            </div>
+
+            <div class="field">
+              <span>Jump to Any Location <small>(Place name or Lat, Lon)</small></span>
+              <div class="input-group">
+                <input type="text" id="locationQuery" placeholder="e.g. Tokyo or 45.52, -122.67" />
+                <button type="button" id="btnGoLocation" class="btn btn-sm">Go</button>
+                <button type="button" id="btnUseGps" class="btn btn-sm btn-ghost" title="Use browser GPS">GPS</button>
+              </div>
+            </div>
+
+            <div class="subcard">
+              <div class="subcard-title">Sensor Brush Settings</div>
+              <div class="field-row">
+                <label class="field">
+                  <span>Level (dBA)</span>
+                  <input type="number" id="brushDba" min="0" max="140" step="0.5" value="68.5" />
+                </label>
+                <label class="field">
+                  <span>Period</span>
+                  <select id="brushPeriod">
+                    <option value="Day" selected>Day</option>
+                    <option value="Evening">Evening</option>
+                    <option value="Night">Night</option>
+                  </select>
+                </label>
+              </div>
+              <div class="field-row">
+                <label class="field">
+                  <span>Land Use</span>
+                  <select id="brushLandUse">
+                    <option value="Quiet/Sensitive">Quiet/Sensitive</option>
+                    <option value="Residential" selected>Residential</option>
+                    <option value="Commercial">Commercial</option>
+                    <option value="Industrial">Industrial</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Source Type</span>
+                  <select id="brushSource">
+                    <option value="Arterial Road Traffic" selected>Arterial Traffic</option>
+                    <option value="Heavy Freight / Bus">Heavy Freight / Bus</option>
+                    <option value="Construction Activity">Construction</option>
+                    <option value="HVAC / Mechanical">HVAC / Mechanical</option>
+                    <option value="Nightlife / Delivery">Nightlife / Delivery</option>
+                    <option value="Industrial Machinery">Industrial Machinery</option>
+                    <option value="Ambient / Natural">Ambient / Natural</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="btn-row">
+                <button type="button" id="btnAddCenterSensor" class="btn btn-sm btn-ghost">
+                  + At Map Center
+                </button>
+              </div>
+            </div>
+
+            <div class="subcard">
+              <div class="subcard-title">Optional Custom Zone Polygon</div>
+              <div class="field-row">
+                <label class="field">
+                  <span>Zone Name</span>
+                  <input type="text" id="zoneBrushName" value="Custom Study Zone" />
+                </label>
+                <label class="field">
+                  <span>Zone Land Use</span>
+                  <select id="zoneBrushLandUse">
+                    <option value="Quiet/Sensitive">Quiet/Sensitive</option>
+                    <option value="Residential" selected>Residential</option>
+                    <option value="Commercial">Commercial</option>
+                    <option value="Industrial">Industrial</option>
+                  </select>
+                </label>
+              </div>
+              <div class="btn-row">
+                <button type="button" id="btnToggleDrawZone" class="btn btn-sm btn-toggle">
+                  Draw Zone Vertices
+                </button>
+                <button type="button" id="btnFinishZone" class="btn btn-sm btn-ghost hidden">
+                  Finish Zone (<span id="zoneVertexCount">0</span>)
+                </button>
+              </div>
+            </div>
+
+            <div class="placed-list-box">
+              <div class="placed-header">
+                <span>Placed: <strong id="placedCounts">0 sensors · 0 zones</strong></span>
+                <button type="button" id="btnClearPlaced" class="link-btn">Clear all</button>
+              </div>
+              <div id="placedSensorsList" class="placed-items">
+                <div class="empty-mini">Click anywhere on the map (or "+ At Map Center") to place custom sensor readings.</div>
+              </div>
+            </div>
+
+            <button type="button" id="btnAnalyzeBuilder" class="btn btn-secondary">
+              Analyze Placed Location Data
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode 2: Paste / Edit CSV Directly (Zero Files) -->
+        <div id="mode-paste" class="mode-panel">
+          <div class="form-stack">
+            <div class="placed-header">
+              <span class="field-label-inline">Paste or Edit Readings (CSV)</span>
+              <button type="button" id="btnLoadSampleCsv" class="link-btn">Load sample</button>
+            </div>
+            <textarea id="pasteCsvText" rows="8" spellcheck="false" placeholder="latitude,longitude,dBA,period,land_use,source_type"></textarea>
+            <details class="advanced-box">
+              <summary>Optional Custom Zones GeoJSON</summary>
+              <textarea id="pasteZonesGeojson" rows="4" spellcheck="false" placeholder='{"type":"FeatureCollection","features":[...]}'></textarea>
+            </details>
+            <button type="button" id="btnAnalyzePaste" class="btn btn-secondary">
+              Analyze Pasted Data
+            </button>
+          </div>
+        </div>
+
+        <!-- Mode 3: Upload Existing Files -->
+        <div id="mode-upload" class="mode-panel">
+          <form id="uploadForm" class="form-stack">
+            <label class="field">
+              <span>Noise Points <small>(.csv, .geojson, .gpkg)</small></span>
+              <input type="file" id="pointsFile" name="points_file" accept=".csv,.geojson,.json,.gpkg" required />
+            </label>
+
+            <label class="field">
+              <span>Management Zones <small>(optional .geojson, .gpkg)</small></span>
+              <input type="file" id="zonesFile" name="zones_file" accept=".geojson,.json,.gpkg" />
+            </label>
+
+            <div class="field-row">
+              <label class="field">
+                <span>Points GPKG Layer</span>
+                <input type="text" id="pointsLayer" name="points_layer" placeholder="optional" />
+              </label>
+              <label class="field">
+                <span>Zones GPKG Layer</span>
+                <input type="text" id="zonesLayer" name="zones_layer" placeholder="optional" />
+              </label>
+            </div>
+
+            <button type="submit" id="btnAnalyze" class="btn btn-secondary">Analyze Uploaded Files</button>
+          </form>
+        </div>
+
+        <!-- Shared Analysis Settings -->
+        <div class="shared-settings">
+          <div class="field-row">
+            <label class="field">
+              <span>Period Filter</span>
+              <select id="periodFilter" name="period_filter">
+                <option value="">All Periods</option>
+                <option value="Day">Day (07:00-19:00)</option>
+                <option value="Evening">Evening (19:00-22:00)</option>
+                <option value="Night">Night (22:00-07:00)</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Invalid Rows</span>
+              <select id="onInvalid" name="on_invalid">
+                <option value="drop" selected>Drop &amp; Warn</option>
+                <option value="raise">Strict Reject</option>
+              </select>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>IDW Grid Resolution: <strong id="gridResVal">25</strong> m</span>
+            <input type="range" id="gridResolution" name="grid_resolution_m" min="15" max="60" step="5" value="25" />
+          </label>
+
+          <label class="checkbox-inline">
+            <input type="checkbox" id="exportPdf" name="export_pdf" />
+            <span>Also export vector PDF map</span>
+          </label>
+
+          <details class="advanced-box">
+            <summary>Advanced CRS &amp; Thresholds</summary>
+            <div class="form-stack">
+              <label class="field">
+                <span>Input CRS Override <small>(optional)</small></span>
+                <input type="text" id="inputCrs" name="input_crs" placeholder="e.g. EPSG:4326 or EPSG:32610" />
+              </label>
+              <label class="field">
+                <span>Custom Thresholds JSON <small>(optional)</small></span>
+                <textarea id="thresholdsJson" name="thresholds_json" rows="3" placeholder='{"Residential": {"Day": 55, "Evening": 50, "Night": 45}}'></textarea>
+              </label>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>QGIS &amp; Report Exports</h2>
+        <div id="exportList" class="export-list empty-state">
+          Run the demo or analyze custom data to generate downloadable QGIS and report files.
+        </div>
+      </section>
+    </aside>
+
+    <section class="content">
+      <div id="alertBanner" class="alert hidden"></div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Study-Wide L_eq</span>
+          <strong id="kpiLeq" class="kpi-value">--</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Exceeding Sensors</span>
+          <strong id="kpiExceeding" class="kpi-value">--</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Critical / High Zones</span>
+          <strong id="kpiCritical" class="kpi-value">--</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Metric CRS &amp; Engine</span>
+          <strong id="kpiEngine" class="kpi-value kpi-small">--</strong>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-map">Interactive Web Map</button>
+        <button class="tab-btn" data-tab="tab-static">Cartographic Map Render</button>
+        <button class="tab-btn" data-tab="tab-interventions">Intervention Plans</button>
+        <button class="tab-btn" data-tab="tab-hotspots">Point Hotspots &amp; Report</button>
+      </div>
+
+      <div id="tab-map" class="tab-panel active">
+        <div class="map-toolbar">
+          <label><input type="checkbox" id="chkContours" checked /> Acoustic Contours</label>
+          <label><input type="checkbox" id="chkZones" checked /> Management Zones</label>
+          <label><input type="checkbox" id="chkPoints" checked /> All Sensors</label>
+          <label><input type="checkbox" id="chkHotspots" checked /> Exceedance Hotspots</label>
+            <span id="mapModeHint" class="map-mode-hint">Click-to-Analyze: click the map to model a 1 km radius</span>
+        </div>
+        <div class="map-container-wrap">
+          <div id="leafletMap"></div>
+          <div id="mapLegend" class="map-legend"></div>
+        </div>
+      </div>
+
+      <div id="tab-static" class="tab-panel">
+        <div id="staticMapWrap" class="static-map-wrap empty-state">
+          No map rendered yet. Place custom points on the map or click <strong>Run Synthetic Demo</strong>.
+        </div>
+      </div>
+
+      <div id="tab-interventions" class="tab-panel">
+        <div id="zonesContainer" class="zones-grid empty-state">
+          Zone priority rankings and mitigation plans will appear here after analysis.
+        </div>
+      </div>
+
+      <div id="tab-hotspots" class="tab-panel">
+        <div class="hotspots-layout">
+          <div class="card">
+            <h3>Top Exceedance Point Hotspots</h3>
+            <div class="table-wrap">
+              <table id="hotspotsTable">
+                <thead>
+                  <tr>
+                    <th>Sensor</th>
+                    <th>Zone</th>
+                    <th>Period</th>
+                    <th>Measured</th>
+                    <th>Limit</th>
+                    <th>Margin</th>
+                    <th>Likely Driver</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td colspan="7" class="empty-cell">No data loaded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <h3>Generated Report Preview</h3>
+            <pre id="reportPreview" class="report-pre">Run an analysis to preview intervention_report.md</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="loadingOverlay" class="loading-overlay hidden">
+    <div class="spinner-card">
+      <div class="spinner"></div>
+      <p id="loadingText">Processing spatial acoustics &amp; generating QGIS layers...</p>
+    </div>
+  </div>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

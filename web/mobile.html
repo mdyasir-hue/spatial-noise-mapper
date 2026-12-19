@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#111c33" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Noise Mapper Mobile</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/static/mobile.css" />
+</head>
+<body>
+  <header class="m-header">
+    <div class="m-brand">
+      <span class="m-badge">dBA</span>
+      <div>
+        <div class="m-title">Noise Mapper Mobile</div>
+        <div id="mSubtitle" class="m-sub">Tap map to analyze OSM area</div>
+      </div>
+    </div>
+    <button id="mBtnDemo" class="m-chip-btn">Demo</button>
+  </header>
+
+  <main class="m-main">
+    <!-- Tab 1: Map -->
+    <section id="tab-map" class="m-tab active">
+      <div class="m-controls">
+        <div class="m-search-row">
+          <input id="mLocInput" type="text" placeholder="City or Lat, Lon (e.g. Mysuru)" />
+          <button id="mBtnGo" class="m-btn-sm">Go</button>
+          <button id="mBtnGps" class="m-btn-sm m-btn-ghost">GPS</button>
+        </div>
+        <div class="m-pills-scroll">
+          <div class="m-pill-group" data-group="radius">
+            <button class="m-pill" data-val="500">500m</button>
+            <button class="m-pill active" data-val="1000">1km</button>
+            <button class="m-pill" data-val="2000">2km</button>
+          </div>
+          <div class="m-pill-group" data-group="period">
+            <button class="m-pill active" data-val="Day">Day</button>
+            <button class="m-pill" data-val="Evening">Eve</button>
+            <button class="m-pill" data-val="Night">Night</button>
+          </div>
+          <div class="m-pill-group" data-group="traffic">
+            <button class="m-pill" data-val="Low">Low</button>
+            <button class="m-pill active" data-val="Moderate">Mod</button>
+            <button class="m-pill" data-val="Heavy">Heavy</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="m-map-wrap">
+        <div id="mMap"></div>
+        <div id="mLoading" class="m-loading hidden">
+          <div class="m-spinner"></div>
+          <span>Fetching OSM roads &amp; modeling noise...</span>
+        </div>
+      </div>
+
+      <div id="mSummaryStrip" class="m-summary-strip">
+        Tap any point on the map to fetch OpenStreetMap roads &amp; run acoustic modeling.
+      </div>
+    </section>
+
+    <!-- Tab 2: Live Field SPL Meter -->
+    <section id="tab-meter" class="m-tab">
+      <div class="m-scroll">
+        <div class="m-card m-meter-card">
+          <div class="m-muted-label">Estimated Ambient Sound Level</div>
+          <div id="mLiveDba" class="m-dba-readout">58.0 dBA</div>
+          <div class="m-cal-row">
+            <button id="mCalMinus" class="m-btn-sm m-btn-ghost">-1 dB</button>
+            <span id="mCalLabel" class="m-cal-text">Offset: 0 dB</span>
+            <button id="mCalPlus" class="m-btn-sm m-btn-ghost">+1 dB</button>
+          </div>
+          <div class="m-row-2">
+            <button id="mBtnMic" class="m-btn-primary">Start Mic Meter</button>
+            <button id="mBtnCapture" class="m-btn-accent">Capture GPS Point</button>
+          </div>
+          <label class="m-slider-row">
+            <span>Manual dBA fallback:</span>
+            <input id="mManualDba" type="range" min="35" max="105" step="0.5" value="58" />
+          </label>
+          <div class="m-row-2">
+            <select id="mMeterLandUse">
+              <option value="Quiet/Sensitive">Quiet/Sensitive</option>
+              <option value="Residential" selected>Residential</option>
+              <option value="Commercial">Commercial</option>
+              <option value="Industrial">Industrial</option>
+            </select>
+            <select id="mMeterSource">
+              <option value="Arterial Road Traffic">Arterial Traffic</option>
+              <option value="Heavy Freight / Bus">Heavy Freight / Bus</option>
+              <option value="Construction Activity">Construction</option>
+              <option value="HVAC / Mechanical">HVAC / Mechanical</option>
+              <option value="Nightlife / Delivery">Nightlife / Delivery</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="m-queue-bar">
+          <strong id="mQueueTitle">Offline Queue (0)</strong>
+          <button id="mBtnClearQueue" class="m-link-btn">Clear</button>
+        </div>
+        <div id="mQueueList" class="m-queue-list"></div>
+        <button id="mBtnSubmitQueue" class="m-btn-primary m-full">Analyze Field Survey &amp; Build Map</button>
+      </div>
+    </section>
+
+    <!-- Tab 3: Interventions -->
+    <section id="tab-actions" class="m-tab">
+      <div id="mActionsList" class="m-scroll">
+        <div class="m-card m-muted-label">Run a map region or field survey to see ranked zone interventions.</div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Exports & History -->
+    <section id="tab-exports" class="m-tab">
+      <div class="m-scroll">
+        <div class="m-card">
+          <h3>QGIS &amp; Report Exports</h3>
+          <div id="mExportsBox" class="m-exports-box m-muted-label">No active run yet.</div>
+        </div>
+        <div class="m-card">
+          <div class="m-queue-bar">
+            <h3>Saved Server Runs</h3>
+            <button id="mBtnRefreshHistory" class="m-link-btn">Refresh</button>
+          </div>
+          <div id="mHistoryList" class="m-history-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="m-navbar">
+    <button class="m-nav-btn active" data-tab="tab-map">Map</button>
+    <button class="m-nav-btn" data-tab="tab-meter">SPL Meter</button>
+    <button class="m-nav-btn" data-tab="tab-actions">Actions</button>
+    <button class="m-nav-btn" data-tab="tab-exports">Exports</button>
+  </nav>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/static/mobile.js"></script>
+</body>
+</html>

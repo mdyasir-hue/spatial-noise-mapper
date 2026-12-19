@@ -1,0 +1,11 @@
+{
+  "name": "Noise Mapper Studio",
+  "short_name": "NoiseMapper",
+  "description": "Mobile spatial noise mapping, SPL field meter, and urban intervention planner.",
+  "start_url": "/mobile",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#111c33",
+  "orientation": "portrait-primary"
+}
